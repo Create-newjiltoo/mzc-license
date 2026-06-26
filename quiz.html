@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>라이선스 매칭 게임 | M365 Portal</title>
+<link rel="stylesheet" href="style.css">
+<style>
+.game-container { max-width:900px; margin:0 auto; padding:40px 20px 80px; }
+
+.score-header {
+  display:flex; justify-content:space-between; align-items:center;
+  margin-bottom:20px; padding:14px 20px;
+  background:var(--bg-card); border:1px solid var(--border); border-radius:var(--radius-lg);
+}
+.score-meta { display:flex; gap:20px; align-items:center; }
+.score-label { font-size:11px; color:var(--text-muted); }
+.score-val   { font-size:20px; font-weight:800; }
+
+.timer-circle {
+  width:52px; height:52px; border-radius:50%;
+  background:conic-gradient(var(--ms-blue) var(--timer-pct,100%), var(--bg-elevated) 0);
+  display:flex; align-items:center; justify-content:center; position:relative;
+}
+.timer-inner {
+  position:absolute; width:38px; height:38px; border-radius:50%;
+  background:var(--bg-card); display:flex; align-items:center; justify-content:center;
+  font-size:14px; font-weight:700;
+}
+.timer-circle.danger { background:conic-gradient(var(--ms-red) var(--timer-pct,100%), var(--bg-elevated) 0); }
+
+/* 100문제 진행바 - 미니 도트 대신 텍스트+바 */
+.progress-bar-wrap { margin-bottom:20px; }
+.progress-bar-info {
+  display:flex; justify-content:space-between; font-size:12px;
+  color:var(--text-muted); margin-bottom:6px;
+}
+.progress-bar-track {
+  height:6px; background:var(--bg-elevated); border-radius:3px; overflow:hidden;
+}
+.progress-bar-fill {
+  height:100%; border-radius:3px;
+  background:linear-gradient(90deg,var(--ms-blue),var(--accent));
+  transition:width .35s;
+}
+.category-badge {
+  display:inline-flex; align-items:center; gap:6px; margin-bottom:12px;
+  padding:4px 12px; border-radius:20px; font-size:11px; font-weight:700;
+  background:var(--bg-elevated); border:1px solid var(--border); color:var(--text-muted);
+}
+
+.feedback-banner {
+  padding:12px 18px; border-radius:var(--radius); margin:14px 0;
+  font-size:13.5px; font-weight:600; display:none; align-items:center; gap:10px; line-height:1.5;
+}
+.feedback-banner.correct { display:flex; background:rgba(16,124,65,.15); border:1px solid rgba(16,124,65,.4); color:#4ec994; }
+.feedback-banner.wrong   { display:flex; background:rgba(209,52,56,.12); border:1px solid rgba(209,52,56,.35); color:#e8706e; }
+
+.quiz-scenario-box {
+  background:var(--bg-card); border:1px solid var(--border);
+  border-radius:var(--radius-lg); padding:24px 26px; margin-bottom:22px;
+}
+.quiz-scenario-label { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.1em; color:var(--ms-gold); margin-bottom:8px; }
+.quiz-scenario-text  { font-size:15px; line-height:1.75; color:var(--text-primary); }
+.quiz-hint { font-size:12.5px; color:var(--text-muted); margin-top:12px; padding-top:12px; border-top:1px solid var(--border); }
+
+.quiz-section-label { font-size:12px; color:var(--text-muted); margin-bottom:8px; }
+.quiz-license-pool {
+  display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:8px; margin-bottom:18px;
+}
+.quiz-license-chip {
+  padding:9px 12px; border-radius:var(--radius);
+  background:var(--bg-elevated); border:2px solid var(--border);
+  cursor:pointer; transition:all .15s; text-align:center;
+  font-size:12.5px; font-weight:500; color:var(--text-secondary); user-select:none;
+  line-height:1.3;
+}
+.quiz-license-chip:hover  { border-color:var(--ms-blue); color:var(--ms-blue); }
+.quiz-license-chip.picked { border-color:var(--ms-blue); background:rgba(0,120,212,.15); color:#60b8ff; }
+.quiz-license-chip.correct-final { border-color:var(--ms-green); background:rgba(16,124,65,.2); color:#4ec994; }
+.quiz-license-chip.wrong-final   { border-color:var(--ms-red);   background:rgba(209,52,56,.15); color:#e8706e; }
+.quiz-license-chip.missed-final  { border-color:var(--ms-gold);  background:rgba(255,185,0,.12); color:var(--ms-gold); }
+
+.quiz-answer-zone {
+  background:var(--bg-surface); border:2px dashed var(--border);
+  border-radius:var(--radius-lg); padding:16px 20px; min-height:64px;
+  display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:16px;
+}
+.quiz-answer-chip {
+  padding:6px 12px; border-radius:var(--radius-sm);
+  background:var(--ms-blue); color:#fff; font-size:12.5px; font-weight:500;
+  cursor:pointer; transition:background .15s;
+}
+.quiz-answer-chip:hover { background:var(--ms-red); }
+
+/* 최종 화면 */
+.final-screen {
+  text-align:center; padding:40px 20px;
+  background:var(--bg-card); border:1px solid var(--border);
+  border-radius:var(--radius-xl); margin-top:20px;
+}
+.final-trophy { font-size:64px; margin-bottom:14px; }
+.final-grade  { font-size:52px; font-weight:900; margin:8px 0; }
+.rank-S { color:#ffd700; } .rank-A { color:#c0c0c0; } .rank-B { color:#cd7f32; } .rank-C { color:var(--text-muted); }
+.final-comment { font-size:14px; color:var(--text-secondary); max-width:440px; margin:0 auto 24px; line-height:1.7; }
+.result-detail { background:var(--bg-surface); border:1px solid var(--border); border-radius:var(--radius-lg); padding:18px 22px; margin-top:24px; text-align:left; max-height:400px; overflow-y:auto; }
+.result-detail h4 { font-size:12px; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:.07em; margin-bottom:12px; }
+.rd-item { padding:9px 0; border-bottom:1px solid var(--border); font-size:12.5px; }
+.rd-item:last-child { border-bottom:none; }
+.rd-scenario { color:var(--text-secondary); margin-bottom:5px; font-size:12px; }
+.rd-answer   { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+
+/* 카테고리 선택 */
+.category-selector {
+  display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:10px; margin:24px 0;
+}
+.cat-card {
+  background:var(--bg-card); border:2px solid var(--border);
+  border-radius:var(--radius-lg); padding:18px 16px; cursor:pointer;
+  transition:all .2s; text-align:center;
+}
+.cat-card:hover { border-color:var(--ms-blue); transform:translateY(-2px); }
+.cat-card.active { border-color:var(--ms-blue); background:rgba(0,120,212,.1); }
+.cat-icon  { font-size:24px; margin-bottom:8px; }
+.cat-title { font-size:13px; font-weight:700; margin-bottom:4px; }
+.cat-count { font-size:11px; color:var(--text-muted); }
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <a href="index.html" class="nav-brand"><div class="logo-icon">M</div>M365 Portal</a>
+  <div class="nav-links">
+    <a href="index.html"    class="nav-link">🏠 홈</a>
+    <a href="licenses.html" class="nav-link">📋 라이선스 목록</a>
+    <a href="advisor.html"  class="nav-link">🧭 라이선스 추천</a>
+    <a href="quiz.html"     class="nav-link active">🎮 매칭 게임</a>
+  </div>
+</nav>
+
+<div class="page-header">
+  <div class="container">
+    <h1>🎮 라이선스 매칭 게임</h1>
+    <p>100개 시나리오 · 카테고리 선택 후 도전하세요. 시나리오를 읽고 필요한 M365 라이선스를 선택·조합하세요.</p>
+  </div>
+</div>
+
+<div class="game-container">
+  <div id="modeScreen"></div>
+  <div id="gameScreen" style="display:none;">
+    <!-- 점수 헤더 -->
+    <div class="score-header">
+      <div class="score-meta">
+        <div><div class="score-label">점수</div><div class="score-val" id="scoreVal">0</div></div>
+        <div><div class="score-label">정답</div><div class="score-val" id="correctVal" style="color:var(--ms-green)">0</div></div>
+        <div><div class="score-label">오답</div><div class="score-val" id="wrongVal" style="color:var(--ms-red)">0</div></div>
+        <div><div class="score-label">남은 문제</div><div class="score-val" id="remainVal">-</div></div>
+      </div>
+      <div class="timer-circle" id="timerCircle" style="--timer-pct:100%">
+        <div class="timer-inner" id="timerNum">60</div>
+      </div>
+    </div>
+    <!-- 진행바 -->
+    <div class="progress-bar-wrap">
+      <div class="progress-bar-info">
+        <span id="progressText">1 / 10</span>
+        <span id="categoryText"></span>
+      </div>
+      <div class="progress-bar-track"><div class="progress-bar-fill" id="progressFill" style="width:0%"></div></div>
+    </div>
+    <!-- 피드백 -->
+    <div class="feedback-banner" id="feedbackBanner"></div>
+    <!-- 게임 영역 -->
+    <div id="gameArea"></div>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script>
+// ── 카테고리 정의 ─────────────────────────────────────────────
+const CATEGORIES = [
+  { id:'all',   label:'전체 100문제',  icon:'🎯', range:[0,100], desc:'전체 도전' },
+  { id:'basic', label:'기본 라이선스', icon:'📋', range:[0,10],  desc:'1~10번' },
+  { id:'combo', label:'복합 조합',     icon:'🔧', range:[10,20], desc:'11~20번' },
+  { id:'sec',   label:'보안',         icon:'🛡️', range:[20,30], desc:'21~30번' },
+  { id:'exo',   label:'Exchange',     icon:'📧', range:[30,40], desc:'31~40번' },
+  { id:'intune',label:'Intune/기기',   icon:'📱', range:[40,50], desc:'41~50번' },
+  { id:'ai',    label:'AI/Copilot',   icon:'✨', range:[50,60], desc:'51~60번' },
+  { id:'entra', label:'Entra/ID',     icon:'🔐', range:[60,70], desc:'61~70번' },
+  { id:'purview',label:'Purview',     icon:'🔒', range:[70,80], desc:'71~80번' },
+  { id:'collab',label:'협업/Teams',   icon:'💬', range:[80,90], desc:'81~90번' },
+  { id:'adv',   label:'고급 시나리오',icon:'🚀', range:[90,100],desc:'91~100번' },
+];
+
+// ── 게임 상태 ─────────────────────────────────────────────────
+let gs = {
+  questions: [], current: 0, score: 0, correct: 0, wrong: 0,
+  picked: [], timerVal: 60, timerInterval: null,
+  stepResults: [], finished: false, category: null
+};
+
+// ── 모드 선택 화면 ────────────────────────────────────────────
+function renderModeScreen() {
+  const el = document.getElementById('modeScreen');
+  el.innerHTML = `
+    <div style="text-align:center;margin-bottom:28px;">
+      <div style="font-size:13px;color:var(--text-muted);">카테고리를 선택하거나 전체 100문제에 도전하세요.</div>
+    </div>
+    <div class="category-selector">
+      ${CATEGORIES.map(c => `
+        <div class="cat-card" onclick="startGame('${c.id}')">
+          <div class="cat-icon">${c.icon}</div>
+          <div class="cat-title">${c.label}</div>
+          <div class="cat-count">${c.desc} · ${c.range[1]-c.range[0]}문제</div>
+        </div>`).join('')}
+    </div>`;
+}
+
+function startGame(catId) {
+  const cat = CATEGORIES.find(c=>c.id===catId);
+  const [s, e] = cat.range;
+  gs = {
+    questions: QUIZ_SCENARIOS.slice(s, e),
+    current:0, score:0, correct:0, wrong:0, picked:[],
+    timerVal:60, timerInterval:null,
+    stepResults: new Array(e-s).fill('pending'),
+    finished:false, category:cat
+  };
+  document.getElementById('modeScreen').style.display = 'none';
+  document.getElementById('gameScreen').style.display = 'block';
+  renderQuestion();
+}
+
+// ── 문제 렌더 ─────────────────────────────────────────────────
+function renderQuestion() {
+  if(gs.current >= gs.questions.length) { renderFinal(); return; }
+  clearTimer();
+  gs.picked = []; gs.timerVal = 60;
+
+  const scenario = gs.questions[gs.current];
+  const total    = gs.questions.length;
+
+  updateMeta();
+  hideFeedback();
+
+  const pool = buildPool(scenario);
+
+  document.getElementById('gameArea').innerHTML = `
+    <div class="category-badge">${gs.category.icon} ${gs.category.label} · 문제 ${gs.current+1}/${total}</div>
+    <div class="quiz-scenario-box">
+      <div class="quiz-scenario-label">📋 시나리오 #${scenario.id}</div>
+      <div class="quiz-scenario-text">${scenario.scenario}</div>
+      <div class="quiz-hint">💡 힌트: ${scenario.hint}</div>
+    </div>
+    <div class="quiz-section-label">아래 라이선스 중 필요한 것을 <strong style="color:var(--text-primary)">모두 선택</strong>하세요. (클릭하여 선택)</div>
+    <div class="quiz-license-pool" id="licensePool">
+      ${pool.map(id => {
+        const l = M365_LICENSES.find(x=>x.id===id);
+        return `<div class="quiz-license-chip" data-id="${id}" onclick="togglePick('${id}')">${l?l.name:id}</div>`;
+      }).join('')}
+    </div>
+    <div class="quiz-section-label">✅ 선택한 라이선스 (클릭하면 제거)</div>
+    <div class="quiz-answer-zone" id="answerZone">
+      <span style="font-size:12.5px;color:var(--text-muted);">라이선스를 선택하면 여기에 표시됩니다</span>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+      <button class="btn-primary" onclick="submitAnswer()">제출하기 →</button>
+      <button class="btn-ghost" onclick="clearPicks()">선택 초기화</button>
+      <span style="font-size:11.5px;color:var(--text-muted);margin-left:auto;">정답: ${scenario.required.length}개 항목</span>
+    </div>`;
+
+  startTimer();
+}
+
+function buildPool(scenario) {
+  const req = new Set(scenario.required);
+  const pool = [...scenario.required];
+  const distractors = M365_LICENSES
+    .filter(l=>!req.has(l.id))
+    .sort(()=>Math.random()-.5)
+    .slice(0, Math.min(6, 10-pool.length));
+  distractors.forEach(d=>pool.push(d.id));
+  return pool.sort(()=>Math.random()-.5);
+}
+
+function togglePick(id) {
+  const chip = document.querySelector(`[data-id="${id}"]`);
+  if(gs.picked.includes(id)) {
+    gs.picked = gs.picked.filter(x=>x!==id);
+    chip?.classList.remove('picked');
+  } else {
+    gs.picked.push(id); chip?.classList.add('picked');
+  }
+  updateAnswerZone();
+}
+
+function updateAnswerZone() {
+  const zone = document.getElementById('answerZone');
+  if(!zone) return;
+  if(!gs.picked.length) {
+    zone.innerHTML = '<span style="font-size:12.5px;color:var(--text-muted);">라이선스를 선택하면 여기에 표시됩니다</span>';
+    return;
+  }
+  zone.innerHTML = gs.picked.map(id => {
+    const l = M365_LICENSES.find(x=>x.id===id);
+    return `<div class="quiz-answer-chip" onclick="togglePick('${id}')" title="클릭하여 제거">${l?l.name:id} ✕</div>`;
+  }).join('');
+}
+
+function clearPicks() {
+  gs.picked = [];
+  document.querySelectorAll('.quiz-license-chip.picked').forEach(c=>c.classList.remove('picked'));
+  updateAnswerZone();
+}
+
+function submitAnswer() {
+  clearTimer();
+  const scenario = gs.questions[gs.current];
+  const required = new Set(scenario.required);
+  const picked   = new Set(gs.picked);
+  const correct  = [...required].every(r=>picked.has(r)) && [...picked].every(p=>required.has(p));
+
+  gs.stepResults[gs.current] = correct ? 'correct' : 'wrong';
+
+  document.querySelectorAll('.quiz-license-chip').forEach(chip => {
+    const id = chip.dataset.id;
+    chip.classList.remove('picked');
+    if(required.has(id) && picked.has(id))        chip.classList.add('correct-final');
+    else if(!required.has(id) && picked.has(id))  chip.classList.add('wrong-final');
+    else if(required.has(id) && !picked.has(id))  chip.classList.add('missed-final');
+  });
+
+  if(correct) {
+    const bonus = Math.ceil(gs.timerVal/10);
+    const pts = 100 + bonus*10;
+    gs.score += pts; gs.correct++;
+    showFeedback('correct', `🎉 정답! +${pts}점${bonus>0?' (시간 보너스 +'+bonus*10+'점)':''}`);
+  } else {
+    gs.wrong++;
+    const missed = [...required].filter(r=>!picked.has(r)).map(id=>M365_LICENSES.find(x=>x.id===id)?.name||id).join(', ');
+    const extra  = [...picked].filter(p=>!required.has(p)).map(id=>M365_LICENSES.find(x=>x.id===id)?.name||id).join(', ');
+    let msg = '❌ 오답. ';
+    if(missed) msg += `누락: ${missed}. `;
+    if(extra)  msg += `불필요: ${extra}.`;
+    showFeedback('wrong', msg);
+  }
+
+  updateMeta();
+
+  const btn = document.querySelector('.btn-primary');
+  if(btn) {
+    btn.textContent = gs.current < gs.questions.length-1 ? '다음 문제 →' : '결과 보기 🏆';
+    btn.onclick = nextQuestion;
+  }
+}
+
+function nextQuestion() {
+  gs.current++;
+  if(gs.current >= gs.questions.length) { gs.finished=true; renderFinal(); }
+  else renderQuestion();
+}
+
+// ── 타이머 ────────────────────────────────────────────────────
+function startTimer() {
+  gs.timerInterval = setInterval(() => {
+    gs.timerVal--;
+    const pct = (gs.timerVal/60*100).toFixed(1);
+    const tc  = document.getElementById('timerCircle');
+    const tn  = document.getElementById('timerNum');
+    if(tc) {
+      tc.style.setProperty('--timer-pct', pct+'%');
+      if(gs.timerVal<=10) tc.classList.add('danger'); else tc.classList.remove('danger');
+    }
+    if(tn) tn.textContent = gs.timerVal;
+    if(gs.timerVal<=0) { clearTimer(); showFeedback('wrong','⏰ 시간 초과!'); submitAnswer(); }
+  }, 1000);
+}
+function clearTimer() {
+  if(gs.timerInterval) { clearInterval(gs.timerInterval); gs.timerInterval=null; }
+}
+
+function showFeedback(type, msg) {
+  const el = document.getElementById('feedbackBanner');
+  el.className = `feedback-banner ${type}`; el.textContent = msg;
+}
+function hideFeedback() {
+  document.getElementById('feedbackBanner').className = 'feedback-banner';
+}
+
+function updateMeta() {
+  document.getElementById('scoreVal').textContent   = gs.score;
+  document.getElementById('correctVal').textContent = gs.correct;
+  document.getElementById('wrongVal').textContent   = gs.wrong;
+  const remain = gs.questions.length - gs.current;
+  document.getElementById('remainVal').textContent  = remain > 0 ? remain : 0;
+  const pct = (gs.current / gs.questions.length * 100).toFixed(0);
+  document.getElementById('progressFill').style.width = pct+'%';
+  document.getElementById('progressText').textContent = `${gs.current+1} / ${gs.questions.length}`;
+  document.getElementById('categoryText').textContent = gs.category?.label||'';
+}
+
+// ── 최종 화면 ─────────────────────────────────────────────────
+function renderFinal() {
+  clearTimer();
+  const total = gs.questions.length;
+  const pct   = gs.correct/total*100;
+  let grade, emoji, comment;
+  if(pct===100)     { grade='S'; emoji='🏆'; comment='완벽합니다! 모든 시나리오를 정확히 풀었습니다. M365 라이선스 전문가 수준입니다.'; }
+  else if(pct>=80)  { grade='A'; emoji='🥇'; comment='매우 훌륭합니다! 대부분의 라이선스 조합을 정확히 이해하고 있습니다.'; }
+  else if(pct>=60)  { grade='B'; emoji='🥈'; comment='잘 하셨습니다. 일부 라이선스 요구사항을 다시 한번 확인해보세요.'; }
+  else              { grade='C'; emoji='📚'; comment='라이선스 목록 페이지에서 각 제품의 요구사항을 다시 학습하는 것을 권장합니다.'; }
+
+  const details = gs.questions.map((s,i) => {
+    const res     = gs.stepResults[i];
+    const reqNames = s.required.map(id=>M365_LICENSES.find(x=>x.id===id)?.name||id).join(', ');
+    return `<div class="rd-item">
+      <div class="rd-scenario">${i+1}. ${s.scenario.substring(0,70)}…</div>
+      <div class="rd-answer">
+        <span class="badge badge-${res==='correct'?'green':'red'}">${res==='correct'?'✅ 정답':'❌ 오답'}</span>
+        <span style="font-size:11.5px;color:var(--text-muted);">정답: ${reqNames}</span>
+      </div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('gameArea').innerHTML = `
+    <div class="final-screen">
+      <div class="final-trophy">${emoji}</div>
+      <div class="final-grade rank-${grade}">${grade}등급</div>
+      <h2 style="font-size:22px;font-weight:800;margin-bottom:8px;">${gs.correct} / ${total} 정답 · ${gs.score}점</h2>
+      <p class="final-comment">${comment}</p>
+      <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+        <button class="btn-primary" onclick="restartCat()">🔄 같은 카테고리 재도전</button>
+        <button class="btn-ghost"   onclick="goMode()">📂 카테고리 선택</button>
+        <button class="btn-ghost"   onclick="location.href='licenses.html'">📋 라이선스 복습</button>
+      </div>
+      <div class="result-detail">
+        <h4>📊 문제별 결과 (${gs.category?.label})</h4>
+        ${details}
+      </div>
+    </div>`;
+}
+
+function restartCat() { startGame(gs.category.id); }
+function goMode() {
+  document.getElementById('gameScreen').style.display = 'none';
+  document.getElementById('modeScreen').style.display = 'block';
+  renderModeScreen();
+}
+
+// 초기 렌더
+renderModeScreen();
+</script>
+</body>
+</html>

@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>라이선스 목록 | M365 Portal</title>
+<link rel="stylesheet" href="style.css">
+<style>
+.toolbar { display:flex; gap:12px; align-items:center; flex-wrap:wrap; padding:16px 0; }
+.filter-line { display:flex; gap:8px; flex-wrap:wrap; padding:12px 0 20px; }
+.results-count { font-size:13px; color:var(--text-muted); padding:4px 0 16px; }
+.results-count strong { color:var(--text-primary); }
+
+/* 서비스 칩 (클릭 가능) */
+.svc-chip {
+  display:inline-flex; align-items:center; gap:5px;
+  padding:5px 11px; border-radius:6px;
+  background:var(--bg-elevated); border:1px solid var(--border);
+  font-size:12.5px; color:var(--text-secondary);
+  cursor:pointer; transition:all .15s; user-select:none;
+}
+.svc-chip:hover { border-color:var(--ms-blue); color:var(--ms-blue); background:rgba(0,120,212,.06); }
+.svc-chip .svc-icon { font-size:13px; }
+
+/* 서비스 상세 팝오버 */
+.svc-popover {
+  position:fixed; z-index:400;
+  background:var(--bg-elevated); border:1px solid var(--border-bright);
+  border-radius:var(--radius-lg); box-shadow:var(--shadow-lg);
+  width:340px; max-width:90vw;
+  padding:0; overflow:hidden;
+  opacity:0; pointer-events:none; transform:scale(.95) translateY(-4px);
+  transition:all .18s cubic-bezier(.4,0,.2,1);
+}
+.svc-popover.show { opacity:1; pointer-events:all; transform:scale(1) translateY(0); }
+.svc-pop-header {
+  background:linear-gradient(135deg,var(--ms-navy) 0%,rgba(92,45,145,.5) 100%);
+  padding:14px 16px 12px;
+  display:flex; align-items:flex-start; gap:10px;
+}
+.svc-pop-icon { font-size:22px; flex-shrink:0; margin-top:1px; }
+.svc-pop-title { font-size:14px; font-weight:700; color:#fff; line-height:1.3; }
+.svc-pop-body { padding:14px 16px; }
+.svc-pop-desc { font-size:13px; color:var(--text-secondary); line-height:1.6; margin-bottom:12px; }
+.svc-pop-features { list-style:none; display:flex; flex-direction:column; gap:5px; margin-bottom:12px; }
+.svc-pop-features li {
+  display:flex; gap:7px; font-size:12.5px; color:var(--text-secondary);
+}
+.svc-pop-features li::before { content:'✓'; color:var(--ms-blue); font-weight:700; flex-shrink:0; }
+.svc-pop-note {
+  font-size:11.5px; color:var(--text-muted);
+  border-top:1px solid var(--border); padding-top:10px;
+  display:flex; gap:6px;
+}
+.svc-pop-note::before { content:'💡'; flex-shrink:0; }
+.svc-pop-close {
+  position:absolute; top:10px; right:10px;
+  width:22px; height:22px; border-radius:50%;
+  background:rgba(255,255,255,.1); border:none;
+  color:#fff; font-size:12px; cursor:pointer;
+  display:flex; align-items:center; justify-content:center;
+}
+.svc-pop-close:hover { background:var(--ms-red); }
+.svc-pop-unknown {
+  padding:16px; font-size:13px; color:var(--text-muted); text-align:center;
+}
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <a href="index.html" class="nav-brand"><div class="logo-icon">M</div>M365 Portal</a>
+  <div class="nav-links">
+    <a href="index.html"    class="nav-link">🏠 홈</a>
+    <a href="licenses.html" class="nav-link active">📋 라이선스 목록</a>
+    <a href="advisor.html"  class="nav-link">🧭 라이선스 추천</a>
+    <a href="quiz.html"     class="nav-link">🎮 매칭 게임</a>
+  </div>
+</nav>
+
+<div class="page-header">
+  <div class="container">
+    <h1>📋 M365 라이선스 전체 목록</h1>
+    <p>카드를 클릭하면 상세 패널이 열립니다. <strong>포함된 서비스 항목을 클릭</strong>하면 해당 기능의 상세 설명을 확인할 수 있습니다.</p>
+  </div>
+</div>
+
+<div class="container">
+  <div class="toolbar">
+    <div class="search-wrap" style="max-width:480px;flex:1;">
+      <input type="text" id="searchInput" class="search-input" placeholder="라이선스 이름, 기능, 태그 검색..." autocomplete="off">
+      <span class="search-icon">🔍</span>
+    </div>
+    <button class="btn-ghost" id="clearBtn" style="font-size:13px;">초기화</button>
+  </div>
+  <div class="filter-line" id="lineFilter"></div>
+  <div class="results-count" id="resultsCount"></div>
+  <div class="card-grid" id="cardGrid"></div>
+  <div class="empty-state" id="emptyState" style="display:none;">
+    <div class="empty-icon">🔍</div>검색 결과가 없습니다.
+  </div>
+</div>
+
+<!-- 서비스 상세 팝오버 -->
+<div class="svc-popover" id="svcPopover">
+  <button class="svc-pop-close" id="svcPopClose">✕</button>
+  <div id="svcPopContent"></div>
+</div>
+
+<!-- 미포함 항목 팝오버 -->
+<div class="svc-popover" id="excludePopover" style="width:360px;">
+  <div id="excludePopContent"></div>
+  <!-- 닫기 버튼은 JS로 동적 삽입 -->
+  <button class="svc-pop-close" id="excludePopClose" style="display:none;">✕</button>
+</div>
+
+<!-- 상세 패널 오버레이 -->
+<div class="detail-overlay" id="detailOverlay">
+  <div class="detail-panel" id="detailPanel">
+    <div class="detail-header">
+      <div>
+        <div style="font-size:11px;color:var(--text-muted);margin-bottom:4px;" id="dpLine"></div>
+        <h2 id="dpTitle">라이선스 상세</h2>
+      </div>
+      <button class="close-btn" id="closeDetail">✕</button>
+    </div>
+    <div class="detail-body" id="detailBody"></div>
+  </div>
+</div>
+
+<footer style="padding:32px;text-align:center;color:var(--text-muted);font-size:12px;border-top:1px solid var(--border);margin-top:60px;">
+  Megazone Cloud ABS Technical Consulting · M365 Technical Portal
+</footer>
+
+<script src="data.js"></script>
+<script>
+// ── 라인 필터 ────────────────────────────────────────────────
+let activeLines = new Set();
+let searchTerm  = '';
+
+const lines = [...new Set(M365_LICENSES.map(l=>l.line))];
+const lf = document.getElementById('lineFilter');
+lines.forEach(line => {
+  const t = document.createElement('span');
+  t.className = 'tag'; t.textContent = line; t.dataset.line = line;
+  t.onclick = () => {
+    if(activeLines.has(line)) activeLines.delete(line); else activeLines.add(line);
+    t.classList.toggle('active'); renderCards();
+  };
+  lf.appendChild(t);
+});
+
+// ── 라인별 색상 맵 (공백 포함 라인명 대응) ──────────────────
+const LINE_COLORS = {
+  "Business":      { bg:"rgba(0,120,212,.14)",   text:"#60b8ff" },
+  "Enterprise":    { bg:"rgba(36,58,94,.5)",      text:"#9bb8d8" },
+  "Frontline":     { bg:"rgba(16,124,65,.14)",    text:"#4ec994" },
+  "Add-on":        { bg:"rgba(92,45,145,.18)",    text:"#c09fff" },
+  "Exchange":      { bg:"rgba(0,120,212,.1)",     text:"#79c0ff" },
+  "Security":      { bg:"rgba(209,52,56,.14)",    text:"#e8706e" },
+  "Identity":      { bg:"rgba(0,120,212,.1)",     text:"#79c0ff" },
+  "Compliance":    { bg:"rgba(92,45,145,.14)",    text:"#d2a8ff" },
+  "Device":        { bg:"rgba(16,124,65,.1)",     text:"#56d364" },
+  "Analytics":     { bg:"rgba(255,185,0,.14)",    text:"#ffb900" },
+  "Office 365":    { bg:"rgba(216,59,1,.14)",     text:"#ff8c5a" },
+  "Teams":         { bg:"rgba(80,89,201,.18)",    text:"#a9b0f5" },
+  "SharePoint":    { bg:"rgba(3,131,135,.14)",    text:"#56d0d4" },
+  "Power Platform":{ bg:"rgba(116,39,116,.18)",   text:"#dd9fdd" },
+  "Viva":          { bg:"rgba(0,120,212,.12)",    text:"#79c0ff" },
+};
+function lineChip(line) {
+  const c = LINE_COLORS[line] || { bg:"rgba(100,100,100,.15)", text:"#aaa" };
+  return `<span style="display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:700;background:${c.bg};color:${c.text};">${line}</span>`;
+}
+function lineBadgeClass(line) {
+  const map = { Security:'red', Compliance:'purple', 'Add-on':'purple', Frontline:'green', Analytics:'gold', 'Office 365':'red', Teams:'blue', Power_Platform:'purple', Viva:'blue', SharePoint:'green' };
+  return 'badge-' + (map[line] || 'blue');
+}
+
+// ── 카드 렌더 ────────────────────────────────────────────────
+function renderCards() {
+  const grid = document.getElementById('cardGrid');
+  const empty = document.getElementById('emptyState');
+  const count = document.getElementById('resultsCount');
+  grid.innerHTML = ''; let visible = 0;
+
+  M365_LICENSES.forEach(l => {
+    const matchLine   = activeLines.size===0 || activeLines.has(l.line);
+    const matchSearch = !searchTerm ||
+      l.name.toLowerCase().includes(searchTerm) ||
+      l.description.toLowerCase().includes(searchTerm) ||
+      l.tags.some(t=>t.toLowerCase().includes(searchTerm)) ||
+      (l.apps||[]).some(a=>a.toLowerCase().includes(searchTerm));
+    if(!matchLine || !matchSearch) return;
+    visible++;
+
+    const hasDetail = !!PRODUCT_DETAILS[l.id];
+    const card = document.createElement('div');
+    card.className = 'license-card';
+    card.style.setProperty('--card-color', l.color||'var(--ms-blue)');
+    card.innerHTML = `
+      <div class="card-line" style="display:flex;gap:6px;align-items:center;margin-bottom:8px;">
+        ${lineChip(l.line)}
+        ${hasDetail?'<span class="badge badge-blue" style="font-size:10px;">📘 매뉴얼</span>':''}
+      </div>
+      <div class="card-name">${l.name}</div>
+      <div class="card-desc">${l.description}</div>
+      <div class="card-meta">
+        ${l.price_month?`<span class="card-price">$${l.price_month}/월/user</span>`:'<span class="card-price">가격 문의</span>'}
+        <span>${l.users}</span>
+      </div>
+      <div class="card-tags">${l.tags.slice(0,4).map(t=>`<span class="card-tag">${t}</span>`).join('')}</div>`;
+    card.onclick = () => openDetail(l.id);
+    grid.appendChild(card);
+  });
+
+  empty.style.display = visible===0 ? 'block' : 'none';
+  count.innerHTML = `<strong>${visible}</strong>개 라이선스`;
+}
+
+const si = document.getElementById('searchInput');
+si.addEventListener('input', () => { searchTerm = si.value.trim().toLowerCase(); renderCards(); });
+document.getElementById('clearBtn').onclick = () => {
+  si.value=''; searchTerm=''; activeLines.clear();
+  document.querySelectorAll('.tag.active').forEach(t=>t.classList.remove('active'));
+  renderCards();
+};
+
+// ── 팝오버 공통 위치 계산 ─────────────────────────────────────
+function positionPop(el, targetEl, pw, ph) {
+  const rect = targetEl.getBoundingClientRect();
+  let left = rect.left;
+  let top  = rect.bottom + 8;
+  if(left + pw > window.innerWidth  - 12) left = window.innerWidth  - pw - 12;
+  if(top  + ph > window.innerHeight - 12) top  = rect.top - ph - 8;
+  if(left < 8) left = 8;
+  if(top  < 8) top  = 8;
+  el.style.left = left + 'px';
+  el.style.top  = top  + 'px';
+}
+
+// ── 포함 서비스 팝오버 ────────────────────────────────────────
+const popover = document.getElementById('svcPopover');
+const popCont = document.getElementById('svcPopContent');
+
+function showServicePop(name, targetEl) {
+  hideExcludePop();
+  const info = SERVICE_DETAILS[name];
+  if(!info) {
+    popCont.innerHTML = `<div class="svc-pop-unknown">📌 <strong>${name}</strong><br>상세 설명이 준비 중입니다.</div>`;
+  } else {
+    const feats = (info.features||[]).slice(0,6).map(f=>`<li>${f}</li>`).join('');
+    popCont.innerHTML = `
+      <div class="svc-pop-header">
+        <div class="svc-pop-icon">${info.icon||'📦'}</div>
+        <div class="svc-pop-title">${name}</div>
+      </div>
+      <div class="svc-pop-body">
+        <div class="svc-pop-desc">${info.desc}</div>
+        ${feats ? `<ul class="svc-pop-features">${feats}</ul>` : ''}
+        ${info.notes ? `<div class="svc-pop-note">${info.notes}</div>` : ''}
+      </div>`;
+  }
+  positionPop(popover, targetEl, 340, 300);
+  popover.classList.add('show');
+}
+
+function hidePop() { popover.classList.remove('show'); }
+document.getElementById('svcPopClose').onclick = hidePop;
+
+// ── 미포함 항목 팝오버 ────────────────────────────────────────
+const excludePopover = document.getElementById('excludePopover');
+const excludePopCont = document.getElementById('excludePopContent');
+
+function showExcludePop(name, targetEl) {
+  hidePop();
+  const info = EXCLUDE_DETAILS[name];
+  if(!info) {
+    excludePopCont.innerHTML = `<div style="padding:16px;font-size:13px;color:var(--text-muted);text-align:center;">📌 <strong>${name}</strong><br>설명 준비 중입니다.</div>`;
+  } else {
+    const availHtml = info.availableIn.map(a =>
+      `<div style="display:flex;gap:7px;padding:4px 0;font-size:12.5px;color:var(--text-secondary);">
+        <span style="color:#4ec994;flex-shrink:0;">→</span><span>${a}</span>
+      </div>`
+    ).join('');
+    excludePopCont.innerHTML = `
+      <div style="background:linear-gradient(135deg,rgba(209,52,56,.2),rgba(92,45,145,.12));
+                  padding:13px 15px 11px;display:flex;gap:9px;align-items:flex-start;position:relative;">
+        <div style="font-size:20px;flex-shrink:0;">${info.icon||'❌'}</div>
+        <div style="font-size:13.5px;font-weight:700;color:#e6edf3;line-height:1.3;padding-right:24px;">${name}</div>
+        <button onclick="hideExcludePop()"
+          style="position:absolute;top:8px;right:8px;width:20px;height:20px;border-radius:50%;
+                 background:rgba(255,255,255,.12);border:none;color:#fff;font-size:11px;
+                 cursor:pointer;display:flex;align-items:center;justify-content:center;">✕</button>
+      </div>
+      <div style="padding:13px 15px;">
+        <div style="font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:#e8706e;margin-bottom:5px;">❌ 미포함 이유</div>
+        <div style="font-size:12.5px;color:var(--text-secondary);line-height:1.65;margin-bottom:13px;">${info.why}</div>
+        <div style="font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:#4ec994;margin-bottom:6px;">✅ 사용 가능한 라이선스</div>
+        <div style="margin-bottom:12px;">${availHtml}</div>
+        ${info.impact ? `
+          <div style="border-top:1px solid var(--border);padding-top:10px;">
+            <div style="font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--ms-gold);margin-bottom:5px;">⚠️ 미적용 시 영향</div>
+            <div style="font-size:12px;color:var(--text-muted);line-height:1.6;">${info.impact}</div>
+          </div>` : ''}
+      </div>`;
+  }
+  positionPop(excludePopover, targetEl, 360, 380);
+  excludePopover.classList.add('show');
+}
+
+function hideExcludePop() { excludePopover.classList.remove('show'); }
+document.getElementById('excludePopClose').onclick = hideExcludePop;
+
+// 외부 클릭 시 두 팝오버 모두 닫기
+document.addEventListener('click', e => {
+  if(!popover.contains(e.target) && !e.target.closest('.svc-chip'))   hidePop();
+  if(!excludePopover.contains(e.target) && !e.target.closest('[data-excl]')) hideExcludePop();
+});
+
+// ── 상세 패널 ─────────────────────────────────────────────────
+function openDetail(id) {
+  const l = M365_LICENSES.find(x=>x.id===id);
+  if(!l) return;
+  const d = PRODUCT_DETAILS[id];
+  document.getElementById('dpLine').textContent  = l.line + ' · ' + (l.users||'');
+  document.getElementById('dpTitle').textContent = l.name;
+  const body = document.getElementById('detailBody');
+  body.innerHTML = '';
+
+  // 뱃지 헤더
+  const hdr = document.createElement('div');
+  hdr.style.cssText = 'display:flex;flex-wrap:wrap;gap:10px;margin-bottom:28px;align-items:center;';
+  hdr.innerHTML = `
+    ${lineChip(l.line)}
+    ${l.price_month?`<span class="badge badge-gold">$${l.price_month}/월/user</span>`:''}
+    ${l.prereq?'<span class="badge badge-red">사전 라이선스 필요</span>':''}`;
+  body.appendChild(hdr);
+
+  // 개요
+  const s0 = makeSection('📌 개요');
+  s0.innerHTML += `<div class="overview-box">${d?.overview||l.description}</div>`;
+  body.appendChild(s0);
+
+  // 최소 라이선스 요구사항
+  if(l.prereq||d?.minLicense) {
+    const rows = d?.minLicense||(l.prereq?l.prereq.map((r,i)=>({label:`조건 ${i+1}`,license:r})):[]);
+    if(rows.length) {
+      const s = makeSection('🔑 최소 라이선스 요구사항');
+      s.innerHTML += `<table class="min-license-table">
+        <thead><tr><th>구분</th><th>필요 라이선스</th></tr></thead>
+        <tbody>${rows.map(r=>`<tr><td>${r.label}</td><td><strong>${r.license}</strong></td></tr>`).join('')}</tbody>
+      </table>`;
+      body.appendChild(s);
+    }
+  }
+
+  // ── 포함된 서비스 (클릭 가능 칩) ──────────────────────────
+  const apps = l.apps||[];
+  if(apps.length) {
+    const s = makeSection('✅ 포함된 서비스 <span style="font-size:11px;font-weight:400;color:var(--text-muted);text-transform:none;letter-spacing:0;">— 항목을 클릭하면 상세 설명이 표시됩니다</span>');
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'display:flex;flex-wrap:wrap;gap:7px;';
+    apps.forEach(appName => {
+      const hasInfo = !!SERVICE_DETAILS[appName];
+      const chip = document.createElement('span');
+      chip.className = 'svc-chip';
+      chip.innerHTML = `${hasInfo ? (SERVICE_DETAILS[appName].icon||'📦') : '📦'} <span>${appName}</span>${hasInfo?'<span style="font-size:10px;color:var(--ms-blue);margin-left:2px;">▾</span>':''}`;
+      if(hasInfo) {
+        chip.onclick = e => { e.stopPropagation(); showServicePop(appName, chip); };
+      } else {
+        chip.style.cursor = 'default';
+        chip.title = '상세 정보 준비 중';
+      }
+      wrap.appendChild(chip);
+    });
+    s.appendChild(wrap);
+    body.appendChild(s);
+  }
+
+  // 미포함 (클릭 가능 칩)
+  if(l.excludes?.length) {
+    const s = makeSection('❌ 미포함 · 별도 필요 <span style="font-size:11px;font-weight:400;color:var(--text-muted);text-transform:none;letter-spacing:0;">— 항목을 클릭하면 이유와 대안을 확인할 수 있습니다</span>');
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'display:flex;flex-wrap:wrap;gap:7px;';
+    l.excludes.forEach(exName => {
+      const hasInfo = !!EXCLUDE_DETAILS[exName];
+      const chip = document.createElement('span');
+      chip.style.cssText = `
+        display:inline-flex;align-items:center;gap:5px;
+        padding:5px 11px;border-radius:6px;
+        background:rgba(209,52,56,.07);border:1px solid rgba(209,52,56,.22);
+        font-size:12.5px;color:#e8706e;
+        ${hasInfo ? 'cursor:pointer;transition:all .15s;' : 'cursor:default;'}
+      `;
+      chip.innerHTML = `${hasInfo ? (EXCLUDE_DETAILS[exName].icon||'❌') : '❌'} <span>${exName}</span>${hasInfo ? '<span style="font-size:10px;opacity:.7;margin-left:2px;">▾</span>' : ''}`;
+      if(hasInfo) {
+        chip.setAttribute('data-excl', exName);
+        chip.onmouseenter = () => { chip.style.background='rgba(209,52,56,.16)'; chip.style.borderColor='rgba(209,52,56,.5)'; };
+        chip.onmouseleave = () => { chip.style.background='rgba(209,52,56,.07)'; chip.style.borderColor='rgba(209,52,56,.22)'; };
+        chip.onclick = e => { e.stopPropagation(); showExcludePop(exName, chip); };
+      }
+      wrap.appendChild(chip);
+    });
+    s.appendChild(wrap);
+    body.appendChild(s);
+  }
+
+  // 구성 방법
+  if(d?.setup?.length) {
+    const s = makeSection('⚙️ 구성 방법');
+    const list = document.createElement('ul');
+    list.className = 'step-list';
+    d.setup.forEach((step,i) => {
+      list.innerHTML += `<li class="step-item"><span class="step-num">${i+1}</span><span class="step-text">${step}</span></li>`;
+    });
+    s.appendChild(list);
+    body.appendChild(s);
+  }
+
+  // 기능 설명
+  if(d?.features?.length) {
+    const s = makeSection('💡 주요 기능');
+    const grid = document.createElement('div');
+    grid.className = 'feature-grid';
+    d.features.forEach(f => {
+      grid.innerHTML += `<div class="feature-item"><div class="feature-name">${f.name}</div><div class="feature-desc">${f.desc}</div></div>`;
+    });
+    s.appendChild(grid);
+    body.appendChild(s);
+  }
+
+  // 비교 테이블
+  if(d?.comparison?.length) {
+    const s = makeSection('⚖️ 라이선스 비교');
+    const keys = Object.keys(d.comparison[0]);
+    s.innerHTML += `<div style="overflow-x:auto;"><table class="compare-table">
+      <thead><tr>${keys.map(k=>`<th>${k}</th>`).join('')}</tr></thead>
+      <tbody>${d.comparison.map(row=>`<tr>${keys.map(k=>`<td>${row[k]}</td>`).join('')}</tr>`).join('')}</tbody>
+    </table></div>`;
+    body.appendChild(s);
+  }
+
+  // 실습 LAB
+  const labData = d?.labs;
+  const s = makeSection('🔬 실습 LAB');
+  s.innerHTML += `<p style="font-size:12px;color:var(--text-muted);margin-bottom:12px;">
+    파일명 입력 후 열기 버튼 클릭 시 <code style="font-family:var(--mono);background:var(--bg-elevated);padding:1px 6px;border-radius:3px;">./LAB/</code> 폴더에서 새 창으로 열립니다.
+  </p>`;
+  const labList = document.createElement('div');
+  labList.className = 'lab-list';
+  if(labData?.length) {
+    labData.forEach(lab => {
+      labList.innerHTML += `
+        <div class="lab-item">
+          <div class="lab-title">📄 ${lab.title}</div>
+          <div class="lab-input-wrap">
+            <input type="text" class="lab-filename" value="${lab.file}" placeholder="파일명.html">
+            <button class="lab-open-btn" onclick="openLab(this)">열기 →</button>
+          </div>
+        </div>`;
+    });
+  } else {
+    labList.innerHTML = `
+      <div class="lab-item">
+        <div class="lab-title">📄 실습 파일명을 입력하세요</div>
+        <div class="lab-input-wrap">
+          <input type="text" class="lab-filename" value="" placeholder="파일명.html">
+          <button class="lab-open-btn" onclick="openLab(this)">열기 →</button>
+        </div>
+      </div>`;
+  }
+  s.appendChild(labList);
+  body.appendChild(s);
+
+  document.getElementById('detailOverlay').classList.add('open');
+  document.body.style.overflow = 'hidden';
+  history.pushState({id}, '', `?id=${id}`);
+}
+
+function makeSection(title) {
+  const div = document.createElement('div');
+  div.className = 'detail-section';
+  div.innerHTML = `<h3>${title}</h3>`;
+  return div;
+}
+
+function closeDetail() {
+  document.getElementById('detailOverlay').classList.remove('open');
+  document.body.style.overflow = '';
+  hidePop();
+  history.pushState({}, '', location.pathname);
+}
+
+function openLab(btn) {
+  const filename = btn.previousElementSibling.value.trim();
+  if(!filename) { alert('파일명을 입력하세요.'); return; }
+  window.open('./LAB/'+filename, '_blank');
+}
+
+document.getElementById('closeDetail').onclick = closeDetail;
+document.getElementById('detailOverlay').onclick = e => {
+  if(e.target===document.getElementById('detailOverlay')) closeDetail();
+};
+document.addEventListener('keydown', e => { if(e.key==='Escape') { hidePop(); closeDetail(); } });
+
+// ── 초기화 ───────────────────────────────────────────────────
+renderCards();
+const sp = new URLSearchParams(location.search);
+if(sp.get('id'))   openDetail(sp.get('id'));
+if(sp.get('search')) { si.value=sp.get('search'); searchTerm=sp.get('search').toLowerCase(); renderCards(); }
+if(sp.get('line')) {
+  const tl = sp.get('line'); activeLines.add(tl);
+  const chip = document.querySelector(`[data-line="${tl}"]`);
+  if(chip) chip.classList.add('active');
+  renderCards();
+}
+window.onpopstate = e => { if(e.state?.id) openDetail(e.state.id); else closeDetail(); };
+</script>
+</body>
+</html>

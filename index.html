@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>M365 Technical Portal | Megazone Cloud</title>
+<link rel="stylesheet" href="style.css">
+<style>
+.quick-nav {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 14px;
+  margin: 36px 0 0;
+}
+.qnav-card {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); padding: 22px 20px;
+  text-decoration: none; color: var(--text-primary);
+  transition: all .2s; display: flex; flex-direction: column; gap: 8px;
+}
+.qnav-card:hover {
+  border-color: var(--qnav-color, var(--ms-blue));
+  transform: translateY(-2px); box-shadow: var(--shadow);
+}
+.qnav-icon { font-size: 26px; }
+.qnav-title { font-size: 15px; font-weight: 700; }
+.qnav-desc  { font-size: 12.5px; color: var(--text-secondary); line-height: 1.5; }
+
+.global-results {
+  position: absolute; top: calc(100% + 8px); left: 0; right: 0;
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); box-shadow: var(--shadow-lg);
+  max-height: 400px; overflow-y: auto; z-index: 50;
+  display: none;
+}
+.global-results.show { display: block; }
+.result-item {
+  padding: 12px 18px; cursor: pointer; transition: background .15s;
+  border-bottom: 1px solid var(--border);
+  display: flex; flex-direction: column; gap: 3px;
+}
+.result-item:last-child { border-bottom: none; }
+.result-item:hover { background: var(--bg-elevated); }
+.result-name { font-size: 14px; font-weight: 600; }
+.result-desc { font-size: 12px; color: var(--text-secondary); }
+.result-page { font-size: 11px; color: var(--ms-blue); }
+.search-wrap { position: relative; }
+
+.stats-row {
+  display: flex; gap: 20px; flex-wrap: wrap; margin: 32px 0 0;
+}
+.stat-item {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 16px 22px;
+  display: flex; flex-direction: column; gap: 2px;
+}
+.stat-num { font-size: 26px; font-weight: 800; color: var(--ms-blue); }
+.stat-label { font-size: 12px; color: var(--text-muted); }
+
+.update-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 12px; border-radius: 20px;
+  background: rgba(80,227,194,.1); border: 1px solid rgba(80,227,194,.3);
+  font-size: 12px; color: var(--accent); font-weight: 600;
+  margin-bottom: 20px;
+}
+.dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: pulse 1.5s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav class="nav">
+  <a href="index.html" class="nav-brand">
+    <div class="logo-icon">M</div>
+    M365 Portal
+  </a>
+  <div class="nav-links">
+    <a href="index.html"     class="nav-link active">🏠 홈</a>
+    <a href="licenses.html"  class="nav-link">📋 라이선스 목록</a>
+    <a href="advisor.html"   class="nav-link">🧭 라이선스 추천</a>
+    <a href="quiz.html"      class="nav-link">🎮 매칭 게임</a>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="update-badge"><span class="dot"></span> 2026년 7월 기준 가격 반영 · Microsoft 공식 USD 정가</div>
+  <div class="hero-eyebrow">Megazone Cloud ABS Technical Consulting</div>
+  <h1>Microsoft 365<br><span>기술 포털</span></h1>
+  <p>전체 M365 라이선스 체계, 제품 상세, 실습 매뉴얼을 한곳에서 검색하고 확인하세요.</p>
+  <div class="search-wrap" style="max-width:580px;width:100%;">
+    <input type="text" id="globalSearch" class="search-input"
+      placeholder="라이선스, 제품, 기능을 검색하세요 (예: Agent 365, Copilot, E3, Defender...)"
+      autocomplete="off">
+    <span class="search-icon">🔍</span>
+    <div class="global-results" id="globalResults"></div>
+  </div>
+</section>
+
+<!-- MAIN -->
+<main class="container section">
+
+  <!-- 통계 -->
+  <div class="stats-row">
+    <div class="stat-item"><div class="stat-num" id="statTotal">0</div><div class="stat-label">등록된 라이선스</div></div>
+    <div class="stat-item"><div class="stat-num" id="statLines">0</div><div class="stat-label">제품 라인</div></div>
+    <div class="stat-item"><div class="stat-num" id="statProducts">0</div><div class="stat-label">상세 매뉴얼 제품</div></div>
+    <div class="stat-item"><div class="stat-num">7+</div><div class="stat-label">실습 LAB 시나리오</div></div>
+  </div>
+
+  <!-- 바로가기 -->
+  <div style="margin-top:48px; margin-bottom:12px; font-size:13px; font-weight:700; text-transform:uppercase; letter-spacing:.08em; color:var(--text-muted);">
+    빠른 메뉴
+  </div>
+  <div class="quick-nav">
+    <a href="licenses.html" class="qnav-card" style="--qnav-color:#0078d4">
+      <div class="qnav-icon">📋</div>
+      <div class="qnav-title">라이선스 목록</div>
+      <div class="qnav-desc">전체 M365 라이선스 개념표. 필터·검색으로 원하는 라이선스를 빠르게 탐색하세요.</div>
+    </a>
+    <a href="advisor.html" class="qnav-card" style="--qnav-color:#50e3c2">
+      <div class="qnav-icon">🧭</div>
+      <div class="qnav-title">라이선스 추천</div>
+      <div class="qnav-desc">예/아니오 질문에 답하면 고객 환경에 최적화된 라이선스를 자동 추천합니다.</div>
+    </a>
+    <a href="quiz.html" class="qnav-card" style="--qnav-color:#ffb900">
+      <div class="qnav-icon">🎮</div>
+      <div class="qnav-title">라이선스 매칭 게임</div>
+      <div class="qnav-desc">고객 시나리오에 맞는 라이선스를 직접 선택해보는 학습 게임입니다.</div>
+    </a>
+    <a href="licenses.html?search=Agent+365" class="qnav-card" style="--qnav-color:#5c2d91">
+      <div class="qnav-icon">🤖</div>
+      <div class="qnav-title">Agent 365 매뉴얼</div>
+      <div class="qnav-desc">Agent 365 최소 라이선스, 구성 방법, 기능, 실습 LAB 바로 확인.</div>
+    </a>
+    <a href="licenses.html?search=Copilot" class="qnav-card" style="--qnav-color:#5c2d91">
+      <div class="qnav-icon">✨</div>
+      <div class="qnav-title">Copilot 가이드</div>
+      <div class="qnav-desc">M365 Copilot, Copilot Studio 라이선스 조건 및 구성 가이드.</div>
+    </a>
+    <a href="licenses.html?line=Enterprise" class="qnav-card" style="--qnav-color:#243a5e">
+      <div class="qnav-icon">🏢</div>
+      <div class="qnav-title">Enterprise 라이선스</div>
+      <div class="qnav-desc">E1 / E3 / E5 비교 및 각 티어별 포함 서비스 상세 확인.</div>
+    </a>
+    <a href="licenses.html?line=Security" class="qnav-card" style="--qnav-color:#d13438">
+      <div class="qnav-icon">🛡️</div>
+      <div class="qnav-title">보안 라이선스</div>
+      <div class="qnav-desc">Defender, Entra ID, Purview, MDCA 보안 제품 라이선스 정리.</div>
+    </a>
+    <a href="licenses.html?line=Frontline" class="qnav-card" style="--qnav-color:#107c41">
+      <div class="qnav-icon">🦺</div>
+      <div class="qnav-title">현장직(Frontline)</div>
+      <div class="qnav-desc">F1 / F3 현장 근로자 라이선스 비교 및 도입 가이드.</div>
+    </a>
+  </div>
+
+  <!-- 최근 업데이트 -->
+  <div style="margin-top:52px; margin-bottom:16px; font-size:13px; font-weight:700; text-transform:uppercase; letter-spacing:.08em; color:var(--text-muted);">
+    주요 제품 상세 매뉴얼
+  </div>
+  <div id="featuredProducts" class="card-grid" style="grid-template-columns:repeat(auto-fill,minmax(240px,1fr))"></div>
+
+</main>
+
+<footer style="padding:32px;text-align:center;color:var(--text-muted);font-size:12px;border-top:1px solid var(--border);margin-top:60px;">
+  Megazone Cloud ABS Technical Consulting · M365 Technical Portal · 내부 교육용 문서
+</footer>
+
+<script src="data.js"></script>
+<script>
+// 통계
+document.getElementById('statTotal').textContent    = M365_LICENSES.length;
+document.getElementById('statLines').textContent    = [...new Set(M365_LICENSES.map(l=>l.line))].length;
+document.getElementById('statProducts').textContent = Object.keys(PRODUCT_DETAILS).length;
+
+// 주요 제품
+const featured = ['agent365','copilot-m365','e3','e5','copilot-studio','mdca','entra-p2','biz-premium'];
+const fc = document.getElementById('featuredProducts');
+featured.forEach(id => {
+  const l = M365_LICENSES.find(x=>x.id===id);
+  if(!l) return;
+  const hasDetail = !!PRODUCT_DETAILS[id];
+  const card = document.createElement('div');
+  card.className = 'license-card';
+  card.style.setProperty('--card-color', l.color);
+  card.innerHTML = `
+    <div class="card-line"><span class="line-chip line-${l.line}">${l.line}</span></div>
+    <div class="card-name">${l.name}</div>
+    <div class="card-desc">${l.description}</div>
+    <div style="display:flex;gap:8px;align-items:center;margin-top:6px;">
+      ${l.price_month ? `<span class="card-price">$${l.price_month}/월</span>` : '<span class="card-price">가격 별도</span>'}
+      ${hasDetail ? '<span class="badge badge-blue">상세 매뉴얼</span>' : ''}
+    </div>`;
+  card.onclick = () => { location.href = `licenses.html?id=${id}`; };
+  fc.appendChild(card);
+});
+
+// 글로벌 검색
+const searchInput = document.getElementById('globalSearch');
+const resultsEl   = document.getElementById('globalResults');
+
+function buildSearchIndex() {
+  const idx = [];
+  M365_LICENSES.forEach(l => {
+    idx.push({
+      name: l.name, desc: l.description, tags: l.tags.join(' '),
+      page: 'licenses.html', id: l.id, type: '라이선스'
+    });
+  });
+  // 기능 검색
+  Object.entries(PRODUCT_DETAILS).forEach(([id, d]) => {
+    const l = M365_LICENSES.find(x=>x.id===id);
+    if(!l) return;
+    d.features?.forEach(f => {
+      idx.push({ name: f.name + ' (' + l.name + ')', desc: f.desc, tags: l.tags.join(' '), page: 'licenses.html', id, type: '기능' });
+    });
+  });
+  return idx;
+}
+const searchIdx = buildSearchIndex();
+
+searchInput.addEventListener('input', () => {
+  const q = searchInput.value.trim().toLowerCase();
+  if(!q) { resultsEl.innerHTML=''; resultsEl.classList.remove('show'); return; }
+  const hits = searchIdx.filter(x =>
+    x.name.toLowerCase().includes(q) ||
+    x.desc.toLowerCase().includes(q) ||
+    x.tags.toLowerCase().includes(q)
+  ).slice(0, 10);
+  if(!hits.length) { resultsEl.innerHTML='<div class="result-item"><div class="result-desc">검색 결과가 없습니다.</div></div>'; }
+  else {
+    resultsEl.innerHTML = hits.map(h => `
+      <div class="result-item" onclick="location.href='${h.page}?id=${h.id}'">
+        <div class="result-name">${h.name}</div>
+        <div class="result-desc">${h.desc.substring(0,60)}…</div>
+        <div class="result-page">→ ${h.page} · ${h.type}</div>
+      </div>`).join('');
+  }
+  resultsEl.classList.add('show');
+});
+
+document.addEventListener('click', e => {
+  if(!searchInput.contains(e.target) && !resultsEl.contains(e.target))
+    resultsEl.classList.remove('show');
+});
+
+// URL 파라미터 처리
+const sp = new URLSearchParams(location.search);
+if(sp.get('search')) {
+  searchInput.value = sp.get('search');
+  searchInput.dispatchEvent(new Event('input'));
+}
+</script>
+</body>
+</html>

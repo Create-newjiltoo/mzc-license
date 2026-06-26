@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>라이선스 추천 | M365 Portal</title>
+<link rel="stylesheet" href="style.css">
+<style>
+.advisor-container { max-width: 760px; margin: 0 auto; padding: 40px 20px 80px; }
+.advisor-step-indicator {
+  display: flex; gap: 4px; justify-content: center; margin-bottom: 32px;
+}
+.step-dot {
+  width: 8px; height: 8px; border-radius: 50%; background: var(--bg-elevated);
+  transition: all .2s;
+}
+.step-dot.done  { background: var(--ms-blue); }
+.step-dot.active { background: var(--ms-blue); transform: scale(1.5); }
+
+.result-container { display: flex; flex-direction: column; gap: 14px; }
+.result-header {
+  text-align: center; padding: 28px 0 24px;
+  border-bottom: 1px solid var(--border); margin-bottom: 24px;
+}
+.result-header h2 { font-size: 22px; font-weight: 800; margin-bottom: 8px; }
+.result-header p  { font-size: 14px; color: var(--text-secondary); }
+
+.total-cost-box {
+  background: linear-gradient(135deg, rgba(0,120,212,.12) 0%, rgba(92,45,145,.12) 100%);
+  border: 1px solid rgba(0,120,212,.3);
+  border-radius: var(--radius-lg); padding: 20px 24px; margin: 20px 0;
+  display: flex; justify-content: space-between; align-items: center;
+}
+.cost-label { font-size: 13px; color: var(--text-secondary); }
+.cost-value { font-size: 24px; font-weight: 800; color: var(--ms-gold); }
+.cost-note  { font-size: 11px; color: var(--text-muted); }
+
+.restart-btn {
+  width: 100%; padding: 14px; border-radius: var(--radius-lg);
+  background: transparent; border: 1px solid var(--border);
+  color: var(--text-secondary); font-size: 14px; cursor: pointer;
+  transition: all .18s; margin-top: 12px;
+}
+.restart-btn:hover { border-color: var(--border-bright); color: var(--text-primary); }
+
+.answer-summary {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); padding: 20px 24px; margin-top: 20px;
+}
+.answer-summary h4 { font-size: 12px; font-weight: 700; text-transform: uppercase;
+  letter-spacing:.07em; color:var(--text-muted); margin-bottom:12px; }
+.answer-item { display: flex; gap: 10px; margin-bottom: 8px; font-size: 13px; }
+.answer-q { color: var(--text-muted); flex: 1.2; }
+.answer-a { color: var(--text-primary); font-weight: 500; }
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <a href="index.html" class="nav-brand"><div class="logo-icon">M</div>M365 Portal</a>
+  <div class="nav-links">
+    <a href="index.html"    class="nav-link">🏠 홈</a>
+    <a href="licenses.html" class="nav-link">📋 라이선스 목록</a>
+    <a href="advisor.html"  class="nav-link active">🧭 라이선스 추천</a>
+    <a href="quiz.html"     class="nav-link">🎮 매칭 게임</a>
+  </div>
+</nav>
+
+<div class="page-header">
+  <div class="container">
+    <h1>🧭 라이선스 추천 어드바이저</h1>
+    <p>고객 환경에 맞는 예/아니오 질문에 답하면 최적의 M365 라이선스를 자동으로 추천해드립니다.</p>
+  </div>
+</div>
+
+<div class="advisor-container">
+  <div class="advisor-step-indicator" id="stepIndicator"></div>
+  <div class="advisor-progress"><div class="advisor-progress-bar" id="progressBar" style="width:0%"></div></div>
+  <div id="advisorMain"></div>
+</div>
+
+<script src="data.js"></script>
+<script>
+let currentQ = 0;
+const answers = {};
+const totalQ   = ADVISOR_QUESTIONS.length;
+
+function renderIndicator() {
+  const el = document.getElementById('stepIndicator');
+  el.innerHTML = ADVISOR_QUESTIONS.map((_,i) => {
+    const cls = i < currentQ ? 'done' : i === currentQ ? 'active' : '';
+    return `<div class="step-dot ${cls}"></div>`;
+  }).join('');
+  document.getElementById('progressBar').style.width = (currentQ / totalQ * 100) + '%';
+}
+
+function renderQuestion() {
+  if(currentQ >= totalQ) { renderResult(); return; }
+  const q = ADVISOR_QUESTIONS[currentQ];
+  renderIndicator();
+  const el = document.getElementById('advisorMain');
+  el.innerHTML = `
+    <div class="advisor-question-card">
+      <div class="advisor-qnum">질문 ${currentQ+1} / ${totalQ}</div>
+      <div class="advisor-qtext">${q.text}</div>
+      <div class="advisor-options" id="optionsEl">
+        ${q.options.map(o => `
+          <div class="advisor-option ${answers[q.id]===o.value?'selected':''}" data-val="${o.value}" onclick="selectOption('${q.id}','${o.value}')">
+            <div class="option-bullet"></div>
+            <div class="option-label">${o.label}</div>
+          </div>`).join('')}
+      </div>
+    </div>
+    <div class="advisor-nav">
+      <button class="btn-ghost" ${currentQ===0?'disabled':''} onclick="goBack()">← 이전</button>
+      <button class="btn-primary" id="nextBtn" ${!answers[q.id]?'disabled':''} onclick="goNext()">
+        ${currentQ < totalQ-1 ? '다음 →' : '결과 보기 ✨'}
+      </button>
+    </div>`;
+}
+
+function selectOption(qid, val) {
+  answers[qid] = val;
+  document.querySelectorAll('.advisor-option').forEach(el => {
+    el.classList.toggle('selected', el.dataset.val === val);
+  });
+  const nextBtn = document.getElementById('nextBtn');
+  if(nextBtn) nextBtn.disabled = false;
+}
+
+function goNext() {
+  const q = ADVISOR_QUESTIONS[currentQ];
+  if(!answers[q.id]) return;
+  currentQ++;
+  renderQuestion();
+}
+
+function goBack() {
+  if(currentQ > 0) { currentQ--; renderQuestion(); }
+}
+
+function renderResult() {
+  document.getElementById('progressBar').style.width = '100%';
+  renderIndicator();
+  const recs = getRecommendation(answers);
+
+  let totalCost = 0;
+  recs.forEach(r => {
+    const l = M365_LICENSES.find(x=>x.id===r.id);
+    if(l?.price_month) totalCost += l.price_month;
+  });
+
+  const recCards = recs.map(r => {
+    const l = M365_LICENSES.find(x=>x.id===r.id);
+    if(!l) return '';
+    return `
+      <div class="result-card" style="cursor:pointer;" onclick="location.href='licenses.html?id=${l.id}'">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+          <h3>✅ ${l.name}</h3>
+          ${l.price_month ? `<span class="badge badge-gold">$${l.price_month}/월</span>` : ''}
+        </div>
+        <p>${l.description}</p>
+        <div class="result-reason">💡 추천 이유: ${r.reason}</div>
+        <div style="margin-top:10px;font-size:12px;color:var(--ms-blue);">→ 상세 매뉴얼 보기</div>
+      </div>`;
+  }).join('');
+
+  // 답변 요약
+  const answerSummary = ADVISOR_QUESTIONS.map(q => {
+    const sel = q.options.find(o=>o.value===answers[q.id]);
+    return `<div class="answer-item">
+      <div class="answer-q">${q.text}</div>
+      <div class="answer-a">${sel ? sel.label : '-'}</div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('advisorMain').innerHTML = `
+    <div class="result-header">
+      <div style="font-size:36px;margin-bottom:10px;">🎯</div>
+      <h2>추천 라이선스 결과</h2>
+      <p>입력하신 환경 정보를 기반으로 ${recs.length}개 라이선스를 추천합니다.</p>
+    </div>
+
+    ${totalCost > 0 ? `
+    <div class="total-cost-box">
+      <div>
+        <div class="cost-label">예상 월 비용 (사용자당 합계)</div>
+        <div class="cost-note">실제 계약 조건에 따라 다를 수 있습니다</div>
+      </div>
+      <div style="text-align:right;">
+        <div class="cost-value">$${totalCost.toFixed(2)}</div>
+        <div class="cost-note">/월/사용자</div>
+      </div>
+    </div>` : ''}
+
+    <div class="result-container">
+      ${recCards || '<p style="color:var(--text-muted)">추천 결과가 없습니다.</p>'}
+    </div>
+
+    <div class="answer-summary">
+      <h4>📝 입력 내용 요약</h4>
+      ${answerSummary}
+    </div>
+
+    <button class="restart-btn" onclick="restart()">🔄 다시 시작하기</button>
+  `;
+}
+
+function restart() {
+  currentQ = 0;
+  Object.keys(answers).forEach(k=>delete answers[k]);
+  renderQuestion();
+}
+
+// 초기 렌더
+renderQuestion();
+</script>
+</body>
+</html>
